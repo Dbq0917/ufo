@@ -1,5 +1,12 @@
 import { parseURL, parseAuth, parseHost } from "./parse";
-import { QueryObject, parseQuery, stringifyQuery } from "./query";
+import {
+  QueryObject,
+  QueryValue,
+  parseQuery,
+  stringifyQuery,
+  updateQuery,
+  mergeQueries,
+} from "./query";
 import { withoutLeadingSlash, withTrailingSlash } from "./utils";
 import {
   encodeHash,
@@ -17,8 +24,10 @@ export class $URL implements URL {
   host: string;
   auth: string;
   pathname: string;
-  query: QueryObject = {};
   hash: string;
+  private _query: QueryObject = {};
+  private _search = "";
+  private _querySnapshot: QueryObject = {};
 
   constructor(input = "") {
     if (typeof input !== "string") {
@@ -33,8 +42,21 @@ export class $URL implements URL {
     this.host = decode(parsed.host);
     this.auth = decode(parsed.auth);
     this.pathname = decodePath(parsed.pathname);
-    this.query = parseQuery(parsed.search);
+    this._search = parsed.search;
+    this._query = parseQuery(parsed.search);
+    this._querySnapshot = cloneQuery(this._query);
     this.hash = decode(parsed.hash);
+  }
+
+  get query(): QueryObject {
+    return this._query;
+  }
+
+  set query(query: QueryObject) {
+    this._query = query;
+    const search = stringifyQuery(query);
+    this._search = search.length > 0 ? "?" + search : "";
+    this._querySnapshot = cloneQuery(query);
   }
 
   get hostname(): string {
@@ -62,8 +84,18 @@ export class $URL implements URL {
   }
 
   get search(): string {
-    const q = stringifyQuery(this.query);
-    return q.length > 0 ? "?" + q : "";
+    const updates = diffQuery(this._querySnapshot, this._query);
+    if (updates) {
+      this._search = updateQuery(this._search, updates);
+      this._querySnapshot = cloneQuery(this._query);
+    }
+    return this._search;
+  }
+
+  set search(search: string) {
+    this._search = search;
+    this._query = parseQuery(search);
+    this._querySnapshot = cloneQuery(this._query);
   }
 
   get searchParams(): URLSearchParams {
@@ -119,7 +151,11 @@ export class $URL implements URL {
       throw new Error("Cannot append a URL with protocol");
     }
 
+    const search = this.search;
+    const appendedSearch = url.search;
     Object.assign(this.query, url.query);
+    this._search = mergeQueries(search, appendedSearch);
+    this._querySnapshot = cloneQuery(this.query);
 
     if (url.pathname) {
       this.pathname =
@@ -145,4 +181,85 @@ export class $URL implements URL {
  */
 export function createURL(input: string): $URL {
   return new $URL(input);
+}
+
+function cloneQuery(query: QueryObject): QueryObject {
+  const cloned: QueryObject = {};
+  for (const key of Object.keys(query)) {
+    cloned[key] = cloneQueryValue(query[key]);
+  }
+  return cloned;
+}
+
+function cloneQueryValue(
+  value: QueryValue | QueryValue[],
+): QueryValue | QueryValue[] {
+  if (Array.isArray(value)) {
+    return value.map((item) => cloneQueryValue(item));
+  }
+  if (value && typeof value === "object") {
+    const cloned: Record<string, QueryValue | QueryValue[]> = {};
+    for (const key of Object.keys(value)) {
+      cloned[key] = cloneQueryValue(value[key]);
+    }
+    return cloned;
+  }
+  return value;
+}
+
+function queryValueEqual(
+  a: QueryValue | QueryValue[],
+  b: QueryValue | QueryValue[],
+): boolean {
+  if (a === b) {
+    return true;
+  }
+  if (Array.isArray(a) || Array.isArray(b)) {
+    return (
+      Array.isArray(a) &&
+      Array.isArray(b) &&
+      a.length === b.length &&
+      a.every((item, index) => queryValueEqual(item, b[index]))
+    );
+  }
+  if (a && b && typeof a === "object" && typeof b === "object") {
+    const aKeys = Object.keys(a);
+    const bKeys = Object.keys(b);
+    return (
+      aKeys.length === bKeys.length &&
+      aKeys.every(
+        (key) =>
+          Object.prototype.hasOwnProperty.call(b, key) &&
+          queryValueEqual(a[key], b[key]),
+      )
+    );
+  }
+  return false;
+}
+
+function diffQuery(
+  previous: QueryObject,
+  current: QueryObject,
+): QueryObject | undefined {
+  const updates: QueryObject = {};
+  let changed = false;
+
+  for (const key of Object.keys(current)) {
+    if (
+      !Object.prototype.hasOwnProperty.call(previous, key) ||
+      !queryValueEqual(previous[key], current[key])
+    ) {
+      updates[key] = current[key];
+      changed = true;
+    }
+  }
+
+  for (const key of Object.keys(previous)) {
+    if (!Object.prototype.hasOwnProperty.call(current, key)) {
+      updates[key] = undefined;
+      changed = true;
+    }
+  }
+
+  return changed ? updates : undefined;
 }

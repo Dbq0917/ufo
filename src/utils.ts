@@ -1,5 +1,14 @@
 import { parseURL, stringifyParsedURL } from "./parse";
-import { QueryObject, parseQuery, stringifyQuery, ParsedQuery } from "./query";
+import {
+  QueryObject,
+  parseQuery,
+  parseQueryItems,
+  stringifyQuery,
+  stringifyQueryItems,
+  updateQuery,
+  mergeQueries,
+  ParsedQuery,
+} from "./query";
 import {
   decode,
   decodePath,
@@ -347,8 +356,7 @@ export function withoutBase(input: string, base: string) {
  */
 export function withQuery(input: string, query: QueryObject): string {
   const parsed = parseURL(input);
-  const mergedQuery = { ...parseQuery(parsed.search), ...query };
-  parsed.search = stringifyQuery(mergedQuery);
+  parsed.search = updateQuery(parsed.search, query);
   return stringifyParsedURL(parsed);
 }
 
@@ -373,10 +381,17 @@ export function filterQuery(
 
   const parsed = parseURL(input);
   const query = parseQuery(parsed.search);
-  const filteredQuery = Object.fromEntries(
-    Object.entries(query).filter(([key, value]) => predicate(key, value)),
+  const filteredKeys = new Set(
+    Object.keys(query).filter((key) => predicate(key, query[key])),
   );
-  parsed.search = stringifyQuery(filteredQuery);
+  const filteredItems = parseQueryItems(parsed.search).filter((item) =>
+    filteredKeys.has(item.name),
+  );
+  parsed.search =
+    filteredItems.length > 0
+      ? (parsed.search.startsWith("?") ? "?" : "") +
+        stringifyQueryItems(filteredItems)
+      : "";
   return stringifyParsedURL(parsed);
 }
 
@@ -647,15 +662,7 @@ export function resolveURL(base = "", ...inputs: string[]): string {
 
     // Append search
     if (urlSegment.search && urlSegment.search !== "?") {
-      if (url.search && url.search !== "?") {
-        const queryString = stringifyQuery({
-          ...parseQuery(url.search),
-          ...parseQuery(urlSegment.search),
-        });
-        url.search = queryString.length > 0 ? "?" + queryString : "";
-      } else {
-        url.search = urlSegment.search;
-      }
+      url.search = mergeQueries(url.search, urlSegment.search);
     }
   }
 

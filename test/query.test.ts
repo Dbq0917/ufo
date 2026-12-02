@@ -63,6 +63,21 @@ describe("withQuery", () => {
       query: { a: "X", "b[]": [], c: "Y" },
       out: "/?a=X&c=Y",
     },
+    {
+      input: "/?space=%20&tilde=%7E",
+      query: {},
+      out: "/?space=%20&tilde=%7E",
+    },
+    {
+      input: "/?space=%20&tilde=%7E",
+      query: { space: undefined },
+      out: "/?tilde=%7E",
+    },
+    {
+      input: "/?space=%20&tilde=%7E",
+      query: { source: "front end" },
+      out: "/?space=%20&tilde=%7E&source=front+end",
+    },
   ];
 
   for (const t of tests) {
@@ -77,6 +92,8 @@ describe("filterQuery", () => {
     { input: "/foo", out: "/foo" },
     { input: "/foo?bar=1", out: "/foo" },
     { input: "/foo?bar=1&baz=2", out: "/foo?baz=2" },
+    { input: "/foo?bar=%20&tilde=%7E", out: "/foo?tilde=%7E" },
+    { input: "/foo?bar=1&a=2&bar=3&a=4", out: "/foo?a=2&a=4" },
   ];
   const predicate = (key: string) => key !== "bar";
 

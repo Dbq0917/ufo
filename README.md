@@ -180,6 +180,10 @@ encodeQueryItem('tags', ['javascript', 'web', 'dev'])
 // 'tags=javascript&tags=web&tags=dev'
 ```
 
+### `mergeQueries(baseParametersString, parametersString)`
+
+Merges two query strings while preserving the original encoding and order of items.
+
 ### `parseQuery(parametersString)`
 
 Parses and decodes a query string into an object.
@@ -196,6 +200,10 @@ parseQuery("tags=javascript&tags=web&tags=dev");
 // { tags: ["javascript", "web", "dev"] }
 ```
 
+### `parseQueryItems(parametersString)`
+
+Parses a query string into raw key-value items without re-encoding them.
+
 ### `stringifyQuery(query)`
 
 Stringfies and encodes a query object into a query string.
@@ -209,6 +217,14 @@ stringifyQuery({ foo: 'bar', baz: 'qux' })
 stringifyQuery({ foo: 'bar', baz: undefined })
 // 'foo=bar'
 ```
+
+### `stringifyQueryItems(items)`
+
+Stringifies raw query items without re-encoding them.
+
+### `updateQuery(parametersString, query)`
+
+Updates a query string while preserving the original encoding of untouched items.
 
 ## Utils
 

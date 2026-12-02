@@ -12,6 +12,10 @@ describe("resolveURL", () => {
     { input: ["/a?foo=bar#123", "b/", "c/"], out: "/a/b/c/?foo=bar#123" },
     { input: ["http://foo.com", "a"], out: "http://foo.com/a" },
     { input: ["a?x=1", "b?y=2&y=3&z=4"], out: "a/b?x=1&y=2&y=3&z=4" },
+    {
+      input: ["/a?space=%20&dup=1&mid=2&dup=3", "b?tilde=%7E"],
+      out: "/a/b?space=%20&dup=1&mid=2&dup=3&tilde=%7E",
+    },
   ])("$input -> $out", (t) => {
     expect(resolveURL(...t.input)).toBe(t.out);
   });

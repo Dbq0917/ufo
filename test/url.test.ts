@@ -46,6 +46,34 @@ describe("$URL", () => {
     );
   });
 
+  test("preserves query encoding until changed", () => {
+    const inputURL =
+      "https://example.com/path?space=%20&tilde=%7E&dup=1&mid=2&dup=3";
+    const url = new $URL(inputURL);
+
+    expect(url.search).toEqual("?space=%20&tilde=%7E&dup=1&mid=2&dup=3");
+    expect(url.href).toEqual(inputURL);
+
+    url.query.space = "new value";
+    delete url.query.mid;
+    url.query.source = "front end";
+
+    expect(url.search).toEqual(
+      "?space=new+value&tilde=%7E&dup=1&dup=3&source=front+end",
+    );
+  });
+
+  test("appends raw queries", () => {
+    const url = new $URL("/path?space=%20&dup=1&mid=2&dup=3");
+    const path = new $URL("/more?tilde=%7E");
+
+    url.append(path);
+
+    expect(url.toString()).toEqual(
+      "/path/more?space=%20&dup=1&mid=2&dup=3&tilde=%7E",
+    );
+  });
+
   test("throws error if appending with another url with protocol", () => {
     const url = new $URL("https://example.com/path");
     expect(() => url.append(url)).toThrow("Cannot append a URL with protocol");
