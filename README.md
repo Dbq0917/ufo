@@ -40,6 +40,40 @@ const { normalizeURL, joinURL } = require("ufo");
 import { parseURL } from "https://unpkg.com/ufo/dist/index.mjs";
 ```
 
+## Storage Keys
+
+`StorageKeyRegistry` turns untrusted file names into safe, unique bucket keys.
+It rejects path traversal, normalizes separators and Unicode, lowercases by
+default for Windows/Linux parity, separates colliding files with short `~N`
+suffixes, and keeps every collision in a readable record.
+
+```js
+import { StorageKeyRegistry } from "ufo";
+
+const keys = new StorageKeyRegistry();
+
+keys.assign("报表.pdf", { fingerprint: "sha256:a" }).key;
+// "报表.pdf"
+
+keys.assign("报表.pdf", { fingerprint: "sha256:b" }).key;
+// "报表~1.pdf" (different file, different key, collision recorded)
+
+keys.assign("REPORT.PDF", { fingerprint: "sha256:a" }).key;
+// "report.pdf" for the same file on another case-insensitive platform
+
+keys.get("报表.pdf", { fingerprint: "sha256:a" });
+// old spelling still reads the original key
+```
+
+Pass a stable content fingerprint (for example a SHA-256 digest) to deduplicate
+equal files. Without a fingerprint every assignment is treated as a new file,
+so a later upload can never overwrite an earlier one.
+
+Persist the allocator with `registry.getSnapshot()` and
+`StorageKeyRegistry.fromSnapshot(snapshot)` so collision counters and legacy
+aliases survive restarts. `getStats().overheadRatio` reports the extra bytes
+used by collision suffixes.
+
 <!-- automd:jsdocs src=./src defaultGroup=utils -->
 
 ## Encoding Utils
@@ -210,9 +244,57 @@ stringifyQuery({ foo: 'bar', baz: undefined })
 // 'foo=bar'
 ```
 
+## Storage Key Utils
+
+### `isSafeBucketKey(input, options?)`
+
+Alias for `isSafeStorageKey`.
+
+### `isSafeObjectKey(input, options?)`
+
+Alias for `isSafeStorageKey`.
+
+### `isSafeStorageKey(input, options?)`
+
+Checks whether a key can be normalized without being rejected.
+
+### `normalizeBucketKey(input, options?)`
+
+Alias for `normalizeStorageKey`.
+
+### `normalizeObjectKey(input, options?)`
+
+Alias for `normalizeStorageKey`.
+
+### `normalizeStorageKey(input, options)`
+
+Normalizes an object-storage key.
+
+The canonical key: - rejects absolute/traversal paths, NULs and control characters; - treats `/` and `\` as the same separator; - collapses duplicate, leading and trailing separators; - uses Unicode NFC; - is lowercased by default so Windows and Linux agree on one key.
+
+Percent-encoded traversal (`%2e%2e%2f`, including nested encodings) and lookalike separators are rejected as well.
+
+**Example:**
+
+```js
+normalizeStorageKey("Reports/2026/Report.PDF");
+// "reports/2026/report.pdf"
+
+normalizeStorageKey("../secret.pdf");
+// throws InvalidStorageKeyError
+```
+
 ## Utils
 
 ### `$URL()`
+
+### `assignBucketKey(registryOrKey, maybeOptions?)`
+
+### `assignObjectKey(registryOrKey, maybeOptions?)`
+
+### `assignStorageKey(registryOrKey, maybeOptions?)`
+
+### `BucketKeyRegistry()`
 
 ### `cleanDoubleSlashes(input)`
 
@@ -227,6 +309,8 @@ cleanDoubleSlashes("http://example.com/analyze//http://localhost:3000//");
 // Returns "http://example.com/analyze/http://localhost:3000/"
 ```
 
+### `createStorageKeyRegistry(options?)`
+
 ### `filterQuery(input, predicate)`
 
 Removes the query section of the URL.
@@ -236,6 +320,10 @@ Removes the query section of the URL.
 ```js
 filterQuery("/foo?bar=1&baz=2", (key) => key !== "bar"); // "/foo?baz=2"
 ```
+
+### `getBucketKey(registryOrKey, maybeOptions?)`
+
+### `getObjectKey(registryOrKey, maybeOptions?)`
 
 ### `getQuery(input)`
 
@@ -247,6 +335,8 @@ Parses and decodes the query object of an input URL into an object.
 getQuery("http://foo.com/foo?test=123&unicode=%E5%A5%BD");
 // { test: "123", unicode: "好" }
 ```
+
+### `getStorageKey(registryOrKey, maybeOptions?)`
 
 ### `hasLeadingSlash(input)`
 
@@ -289,6 +379,8 @@ hasTrailingSlash("/foo?query=true", true); // false
 
 hasTrailingSlash("/foo/?query=true", true); // true
 ```
+
+### `InvalidStorageKeyError()`
 
 ### `isEmptyURL(url)`
 
@@ -393,6 +485,18 @@ normalizeURL("http://localhost:3000");
 // Returns "http://localhost:3000"
 ```
 
+### `ObjectKeyRegistry()`
+
+### `resetDefaultStorageKeyRegistry()`
+
+Clears the registry used by the convenience `resolveStorageKey` overload.
+
+### `resolveBucketKey(registryOrKey, maybeOptions?)`
+
+### `resolveObjectKey(registryOrKey, maybeOptions?)`
+
+### `resolveStorageKey(registryOrKey, maybeOptions?)`
+
 ### `resolveURL(base)`
 
 Resolves multiple URL segments into a single URL.
@@ -403,6 +507,8 @@ Resolves multiple URL segments into a single URL.
 resolveURL("http://foo.com/foo?test=123#token", "bar", "baz");
 // Returns "http://foo.com/foo/bar/baz?test=123#token"
 ```
+
+### `StorageKeyRegistry()`
 
 ### `withBase(input, base)`
 
